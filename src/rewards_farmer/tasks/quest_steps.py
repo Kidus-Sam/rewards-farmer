@@ -7,9 +7,8 @@ import os
 from pathlib import Path
 import tempfile
 
-import constants
-import run_record
-from file_replace import read_file, replace_file
+from rewards_farmer import constants, run_record
+from rewards_farmer.file_replace import read_file, replace_file
 
 logger = logging.getLogger(__name__)
 FILENAME = "quest-steps-today.json"

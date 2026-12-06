@@ -7,12 +7,11 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException, TimeoutException
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait as RealWait
 
-import element_selectors
-import rewards_tasks
+from rewards_farmer.tasks import element_selectors, rewards_tasks
 from fakes import FakeDriver, FakeElement
 
 HEADINGS = 'h1, h2, h3, h4, h5, h6, [role="heading"]'

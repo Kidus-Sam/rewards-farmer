@@ -10,15 +10,10 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-import accounts
-import browser
-import constants
-import main
-import rewards_tasks
-import rewards_state
-import run_lock
-import run_record
-import quest_steps
+from rewards_farmer import constants, run_lock, run_record
+from rewards_farmer.browser import browser
+from rewards_farmer.cli import main
+from rewards_farmer.tasks import quest_steps, rewards_state, rewards_tasks
 from selenium.webdriver.common.by import By
 from fakes import FakeElement
 from test_rewards_state import StateDriver, link

@@ -11,8 +11,8 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-import run_lock
-from file_replace import replace_file
+from rewards_farmer import run_lock
+from rewards_farmer.file_replace import replace_file
 
 
 class RunLockTests(unittest.TestCase):
@@ -54,8 +54,8 @@ class RunLockTests(unittest.TestCase):
 
 	def test_holder_process_death_frees_os_lock(self):
 		self.addCleanup(self._wait_for_lock_file_release)
-		code = "import run_lock,sys,time; lock=run_lock.acquire('farmer','child',directory=sys.argv[1]); print('locked',flush=True); time.sleep(60)"
-		env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, (os.environ.get("PYTHONPATH"), str(Path(run_lock.__file__).parent))))}
+		code = "import rewards_farmer.run_lock as run_lock,sys,time; lock=run_lock.acquire('farmer','child',directory=sys.argv[1]); print('locked',flush=True); time.sleep(60)"
+		env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, (os.environ.get("PYTHONPATH"), str(Path(run_lock.__file__).resolve().parent.parent))))}
 		proc = subprocess.Popen([sys.executable, "-c", code, self.directory], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 		try:
 			self.assertEqual(proc.stdout.readline().strip(), "locked")
@@ -65,7 +65,7 @@ class RunLockTests(unittest.TestCase):
 			self.assertIsNone(run_lock.status(self.directory))
 			replacement = run_lock.acquire("farmer", "replacement", directory=self.directory)
 			self.assertIsNotNone(replacement)
-			with replacement as lock:
+			with replacement:
 				self.assertEqual(run_lock.status(self.directory).run_id, "replacement")
 		finally:
 			if proc.poll() is None:
@@ -106,7 +106,7 @@ class RunLockTests(unittest.TestCase):
 			if len(attempts) == 1:
 				raise PermissionError("status reader open")
 			real_replace(source, target)
-		with mock.patch.object(run_lock, "replace_file", wraps=replace_file) as helper, mock.patch("file_replace.os.replace", side_effect=replace), mock.patch("file_replace.time.sleep"):
+		with mock.patch.object(run_lock, "replace_file", wraps=replace_file) as helper, mock.patch("rewards_farmer.file_replace.os.replace", side_effect=replace), mock.patch("rewards_farmer.file_replace.time.sleep"):
 			with run_lock.acquire("signin", account="account-1", directory=self.directory) as lock:
 				self.assertIsNotNone(lock)
 				self.assertEqual(run_lock.status(self.directory), lock.info)
@@ -123,7 +123,7 @@ class RunLockTests(unittest.TestCase):
 				if len(attempts) == 1:
 					raise PermissionError("delete-pending")
 				return real_open(*args, **kwargs)
-			with mock.patch("file_replace.builtins.open", side_effect=open_file):
+			with mock.patch("rewards_farmer.file_replace.builtins.open", side_effect=open_file):
 				self.assertEqual(run_lock.status(self.directory), lock.info)
 			self.assertEqual(len(attempts), 2)
 

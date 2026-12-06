@@ -11,10 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from selenium.common.exceptions import TimeoutException, WebDriverException
 from selenium.webdriver.common.by import By
 
-from element_selectors import ElementSelectionUtils, ElementNotReady
+from rewards_farmer.tasks.element_selectors import ElementSelectionUtils, ElementNotReady
 from fakes import FakeDriver, FakeElement
-import rewards_state
-from rewards_state import RewardsState, read_balance, read_state, worth_running
+from rewards_farmer.tasks import rewards_state
+from rewards_farmer.tasks.rewards_state import RewardsState, read_balance, read_state, worth_running
 
 
 def misc_card(points=10, done=False, description="Read this card"):

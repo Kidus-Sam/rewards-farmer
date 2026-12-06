@@ -5,13 +5,11 @@ import tempfile
 import unittest
 from unittest import mock
 from datetime import datetime, timedelta, timezone
-import json
 import logging
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-import constants
-import run_record
-import rewards_tasks
+from rewards_farmer import constants, run_record
+from rewards_farmer.tasks import rewards_tasks
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 
 
@@ -132,7 +130,7 @@ class RunRecordTests(unittest.TestCase):
 class ResourceAndStatePaths(unittest.TestCase):
 	def test_cli_paths_use_repo_root_without_app_environment(self):
 		import importlib.util
-		resource = str(Path(constants.__file__).resolve().parent.parent)
+		resource = str(Path(constants.__file__).resolve().parent.parent.parent)
 		with mock.patch.dict(os.environ, {}, clear=True):
 			spec = importlib.util.spec_from_file_location("isolated_constants", constants.__file__)
 			module = importlib.util.module_from_spec(spec)

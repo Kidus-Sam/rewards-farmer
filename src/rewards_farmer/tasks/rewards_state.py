@@ -18,8 +18,8 @@ from urllib.parse import urljoin, urlsplit
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
 
-from element_selectors import ElementNotReady
-import quest_steps
+from rewards_farmer.tasks import quest_steps
+from rewards_farmer.tasks.element_selectors import ElementNotReady
 
 EARN_URL = "https://rewards.bing.com/earn"
 DAILY_SET_POINTS = 10

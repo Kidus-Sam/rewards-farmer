@@ -12,7 +12,7 @@ import secrets
 import threading
 import time
 
-import constants
+from rewards_farmer import constants
 
 SCHEMA_VERSION = 1
 WARNING_LOG_PAIRS = (

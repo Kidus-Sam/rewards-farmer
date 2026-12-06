@@ -6,7 +6,12 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException
-from element_selectors import ElementSelectionUtils, ElementNotReady, VisualSearchUnavailable, UnexpectedVisualSearchPanel
+from rewards_farmer.tasks.element_selectors import (
+	ElementNotReady,
+	ElementSelectionUtils,
+	UnexpectedVisualSearchPanel,
+	VisualSearchUnavailable,
+)
 from fakes import FakeDriver, FakeElement
 
 

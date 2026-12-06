@@ -15,11 +15,10 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from selenium.common.exceptions import NoSuchElementException, TimeoutException, WebDriverException
-import browser
-import constants
-import log_utils
-import main
-import rewards_tasks
+from rewards_farmer import constants, log_utils
+from rewards_farmer.browser import browser
+from rewards_farmer.cli import main
+from rewards_farmer.tasks import rewards_tasks
 
 
 def capture_console():

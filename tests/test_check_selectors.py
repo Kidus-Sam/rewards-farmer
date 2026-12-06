@@ -10,9 +10,9 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from selenium.webdriver.common.by import By
-import accounts
-import check_selectors
-import element_selectors
+from rewards_farmer.browser import accounts
+from rewards_farmer.cli import check_selectors
+from rewards_farmer.tasks import element_selectors
 from fakes import FakeDriver, FakeElement
 
 SECTIONS = "/html/body/div[2]/div[2]/div/main/section"

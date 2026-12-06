@@ -13,15 +13,12 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support.ui import WebDriverWait
 
-from rewards_farmer import log_utils
+from rewards_farmer import log_utils, run_record
 from rewards_farmer.browser import tab_utils
 from rewards_farmer.constants import REPO_ROOT
 from rewards_farmer.emulation import mimic_typing, mouse_trajectory
 from rewards_farmer.queries import queries
-from rewards_farmer.tasks import element_selectors
-
-import quest_steps
-import run_record
+from rewards_farmer.tasks import element_selectors, quest_steps
 
 VISUAL_SEARCH_IMAGE_PATH = os.path.join(REPO_ROOT, "visual_search.jpg")
 
@@ -542,11 +539,6 @@ class RewardsTaskUtils:
 	def complete_visual_search(self):
 		self.switch_to_earn_page()
 
-		if not os.path.exists(VISUAL_SEARCH_IMAGE_PATH):
-			logger.info("visual_search.jpg not found. Generating visual search image...")
-			from rewards_farmer.cli import random_image_for_visual_search
-			random_image_for_visual_search.get_random_image()
-
 		try:
 			self.elements.get_open_visual_search_sidebar()
 		except (element_selectors.ElementNotReady, StaleElementReferenceException):
@@ -586,7 +578,7 @@ class RewardsTaskUtils:
 		# Do not download an image for an unavailable or already completed task.
 		if not os.path.exists(VISUAL_SEARCH_IMAGE_PATH):
 			logger.info("visual_search.jpg not found. Generating visual search image...")
-			import random_image_for_visual_search
+			from rewards_farmer.cli import random_image_for_visual_search
 			random_image_for_visual_search.get_random_image()
 
 		self.move_to_and_click(self.elements.get_search_now_link_from_visual_search_sidebar)
@@ -912,9 +904,7 @@ class RewardsTaskUtils:
 			# clear button, and results pages do not keep the input auto-focused.
 			search_box = self.wait_for_element(self.elements.get_bing_search_bar)
 			search_box.send_keys(Keys.CONTROL, "a", Keys.NULL)
-			self.keyboard.send_keys(f"{query} -noai")
-			time.sleep(random.uniform(0.6, 1.2))
-			self.keyboard.send_keys(Keys.ENTER)
+			self.keyboard.send_keys(f"{query} -noai{Keys.ENTER}")
 			sent_here = i + 1
 			sent = already_sent + sent_here
 			self._searches_sent = sent

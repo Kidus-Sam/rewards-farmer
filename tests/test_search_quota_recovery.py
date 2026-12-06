@@ -1,7 +1,6 @@
 """Read measured credit after a lost page element, using no browser or network."""
 
 import contextlib
-import os
 from pathlib import Path
 import sys
 import types
@@ -14,8 +13,7 @@ from selenium.common.exceptions import NoSuchElementException, TimeoutException,
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait as RealWait
 from fakes import FakeElement
-import element_selectors
-import rewards_tasks
+from rewards_farmer.tasks import element_selectors, rewards_tasks
 
 
 class SearchPage:
@@ -63,6 +61,8 @@ class SearchPage:
 			element = self.node("search")
 			element.send_keys = lambda *keys: None
 			return element
+		if (by, selector) == (By.TAG_NAME, "textarea"):
+			raise self.original_error
 		raise AssertionError((by, selector))
 
 	def find_elements(self, by, selector):
@@ -95,6 +95,7 @@ class SearchQuotaRecoveryTests(unittest.TestCase):
 		self.stack.enter_context(mock.patch.object(rewards_tasks.time, "sleep", lambda _: None))
 		self.stack.enter_context(mock.patch.object(rewards_tasks, "WebDriverWait", lambda driver, timeout: RealWait(driver, 0)))
 		self.stack.enter_context(mock.patch.object(rewards_tasks.queries, "related_queries", lambda count: (f"synthetic query {index}" for index in range(count))))
+		self.stack.enter_context(mock.patch.object(rewards_tasks, "get_points_per_search", return_value=3))
 
 	def tasks(self, **kwargs):
 		driver = SearchPage(**kwargs)
@@ -121,10 +122,10 @@ class SearchQuotaRecoveryTests(unittest.TestCase):
 		self.assertIsNone(error)
 		self.assertEqual((tasks.driver.sent, tasks.driver.clear_clicks, tasks.driver.earned), (19, 0, 60))
 		self.assertEqual(tasks.driver.visited, ["https://www.bing.com/", rewards_tasks.REWARDS_HOME_URL, "https://rewards.bing.com/earn"])
-		warning = "WARNING:rewards_tasks:Search result could not be verified after 19 searches (NoSuchElementException), reloading once"
+		warning = f"WARNING:{rewards_tasks.logger.name}:Search result could not be verified after 19 searches (NoSuchElementException), reloading once"
 		self.assertIn(warning, logs.output)
 		print(warning)
-		self.assertIn("INFO:rewards_tasks:Search quota complete: 60/60", logs.output)
+		self.assertIn(f"INFO:{rewards_tasks.logger.name}:Search quota complete: 60/60", logs.output)
 
 	def test_last_query_needs_no_clear_button_before_measuring_credit(self):
 		tasks = self.tasks()
@@ -132,7 +133,7 @@ class SearchQuotaRecoveryTests(unittest.TestCase):
 		self.assertIsNone(error)
 		self.assertEqual((tasks.driver.sent, tasks.driver.clear_clicks, tasks.driver.earned), (19, 0, 60))
 		self.assertEqual(tasks.driver.visited, ["https://www.bing.com/", rewards_tasks.REWARDS_HOME_URL, "https://rewards.bing.com/earn"])
-		self.assertIn("INFO:rewards_tasks:Round 1: 19 searches -> 60/60", logs.output)
+		self.assertIn(f"INFO:{rewards_tasks.logger.name}:Round 1: 19 searches -> 60/60", logs.output)
 
 	def test_short_recovery_preserves_original_error_without_guessing_credit(self):
 		for input_after in (None, 18):
@@ -170,10 +171,10 @@ class SearchQuotaRecoveryTests(unittest.TestCase):
 		error, logs = self.run_searches(tasks)
 		self.assertIsNone(error)
 		self.assertEqual(tasks.driver.visited, ["https://rewards.bing.com/earn"])
-		warning = "WARNING:rewards_tasks:Search result could not be verified after 1 search (TimeoutException), reloading once"
+		warning = f"WARNING:{rewards_tasks.logger.name}:Search result could not be verified after 1 search (TimeoutException), reloading once"
 		self.assertIn(warning, logs.output)
 		print(warning)
-		self.assertIn("INFO:rewards_tasks:Round 1: 1 searches -> 60/60", logs.output)
+		self.assertIn(f"INFO:{rewards_tasks.logger.name}:Round 1: 1 searches -> 60/60", logs.output)
 
 	def test_failure_before_first_query_does_not_recover(self):
 		tasks = self.tasks()
@@ -206,7 +207,7 @@ class SearchQuotaRecoveryTests(unittest.TestCase):
 		tasks = self.tasks(missing_earn=False, credit=0)
 		error, logs = self.run_searches(tasks)
 		self.assertIsNone(error)
-		self.assertIn("WARNING:rewards_tasks:Search quota not filled: 3/60", logs.output)
+		self.assertIn(f"WARNING:{rewards_tasks.logger.name}:Search quota not filled: 3/60", logs.output)
 		self.assertNotIn("https://rewards.bing.com/earn", tasks.driver.visited)
 
 	def test_healthy_batch_needs_no_recovery_navigation(self):

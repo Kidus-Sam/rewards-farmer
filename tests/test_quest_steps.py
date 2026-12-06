@@ -12,13 +12,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import constants
-import element_selectors
-import main
-import quest_steps
-import rewards_state
-import rewards_tasks
-import run_record
+from rewards_farmer import constants, run_record
+from rewards_farmer.cli import main
+from rewards_farmer.tasks import element_selectors, quest_steps, rewards_state, rewards_tasks
 from test_rewards_state import StateDriver, link
 
 DAY = "2026-10-24"

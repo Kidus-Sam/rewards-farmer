@@ -137,6 +137,7 @@ class TestRunSummaryAndBalance(unittest.TestCase):
 			mock.patch.object(utils, "complete_explore_on_bing_tasks", side_effect=NoSuchElementException("absent")),
 			mock.patch.object(utils, "complete_visual_search", side_effect=RuntimeError("boom")),
 			mock.patch.object(utils, "complete_misc_cards"),
+			mock.patch.object(utils, "complete_quests"),
 			mock.patch.object(utils, "complete_required_searches"),
 			mock.patch.object(utils, "claim_bonus_points", side_effect=fake_bonus),
 			mock.patch.object(utils, "restore_main_tab"),
@@ -144,7 +145,7 @@ class TestRunSummaryAndBalance(unittest.TestCase):
 		):
 			summary = utils.complete_all_tasks()
 
-		self.assertEqual(summary.ok, 4)
+		self.assertEqual(summary.ok, 5)
 		self.assertEqual(summary.skip, 1)
 		self.assertEqual(summary.fail, 1)
 		self.assertEqual(summary.bonus_points_claimed, 15)
@@ -165,6 +166,7 @@ class TestRunSummaryAndBalance(unittest.TestCase):
 			mock.patch.object(utils, "complete_explore_on_bing_tasks"),
 			mock.patch.object(utils, "complete_visual_search") as visual_mock,
 			mock.patch.object(utils, "complete_misc_cards"),
+			mock.patch.object(utils, "complete_quests"),
 			mock.patch.object(utils, "complete_required_searches"),
 			mock.patch.object(utils, "claim_bonus_points") as bonus_mock,
 			mock.patch.object(utils, "restore_main_tab"),
@@ -175,7 +177,7 @@ class TestRunSummaryAndBalance(unittest.TestCase):
 		daily_mock.assert_called_once()
 		visual_mock.assert_not_called()
 		bonus_mock.assert_not_called()
-		self.assertEqual(summary.ok, 4)
+		self.assertEqual(summary.ok, 5)
 		self.assertEqual(summary.skip, 2)
 		self.assertEqual(summary.fail, 0)
 

@@ -335,12 +335,22 @@ def get_related_search_queries(seed_word: str, num_queries: int = 20) -> Generat
 		yield f"{seed_word} {noun1} {noun2}".lower()
 
 
-with open(os.path.join(REPO_ROOT, "nouns.txt"), "r", encoding="utf-8") as _nouns_file:
-	NOUNS = [
-		noun.strip().lower()
-		for noun in _nouns_file.read().splitlines()
-		if len(noun.strip()) >= 3
-	]
+def _load_nouns() -> list[str]:
+	try:
+		with open(os.path.join(REPO_ROOT, "nouns.txt"), "r", encoding="utf-8") as nouns_file:
+			nouns = [
+				noun.strip().lower()
+				for noun in nouns_file.read().splitlines()
+				if len(noun.strip()) >= 3
+			]
+			if nouns:
+				return nouns
+	except OSError:
+		pass
+	return ["nature"]
+
+
+NOUNS = _load_nouns()
 
 
 def get_random_noun() -> str:

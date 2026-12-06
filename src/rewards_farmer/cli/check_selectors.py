@@ -18,6 +18,7 @@ import sys
 import time
 
 import dotenv
+from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
 from rewards_farmer.browser import accounts, browser
@@ -136,9 +137,9 @@ def main():
 
 		if not rendered:
 			print("The earn page never finished rendering.")
-			print("In the EU the cookie consent banner blocks it until answered, and it")
-			print("cannot be dismissed reliably from selenium. Open the profile in a")
-			print("normal Edge window, answer the banner once, then run this again.")
+			print("One known cause is a profile that is not signed in. Open that")
+			print("profile in a normal Edge window, sign in on rewards.bing.com and on")
+			print("bing.com, then run this again.")
 			return 2
 
 		describe_environment(driver, report)
@@ -150,7 +151,16 @@ def main():
 		report.check("get_total_points_balance", elements.get_total_points_balance, optional=True)
 
 		print("\n## daily set")
-		opener = report.check("get_open_daily_set_button", elements.get_open_daily_set_button)
+		try:
+			opener = elements.get_open_daily_set_button()
+		except Exception as exc:
+			opener = None
+			if driver.find_elements(By.ID, "streaks"):
+				report.record("get_open_daily_set_button", "FAILED", type(exc).__name__)
+			else:
+				report.record("get_open_daily_set_button", "ABSENT", "this account's page has no Daily Set section")
+		else:
+			report.check("get_open_daily_set_button", lambda: opener)
 
 		if opener is not None:
 			driver.execute_script("arguments[0].scrollIntoView({block:'center'});", opener)
@@ -178,7 +188,18 @@ def main():
 
 		print("\n## optional tasks")
 		report.check("get_explore_on_bing_elements", elements.get_explore_on_bing_elements, optional=True)
-		report.check("get_open_visual_search_sidebar", elements.get_open_visual_search_sidebar, optional=True)
+		try:
+			visual = elements.get_open_visual_search_sidebar()
+		except element_selectors.ElementNotReady as exc:
+			report.record("get_open_visual_search_sidebar", "FAILED", exc.msg)
+		except element_selectors.VisualSearchUnavailable as exc:
+			report.record("get_open_visual_search_sidebar", "ABSENT", exc.reason)
+		except NoSuchElementException as exc:
+			report.record("get_open_visual_search_sidebar", "ABSENT", exc.msg)
+		except Exception as exc:
+			report.record("get_open_visual_search_sidebar", "FAILED", type(exc).__name__)
+		else:
+			report.check("get_open_visual_search_sidebar", lambda: visual)
 
 		print("\n## cards")
 		cards = report.check("get_all_misc_cards", elements.get_all_misc_cards)

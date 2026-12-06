@@ -762,7 +762,7 @@ class ProgressInsideTasks(unittest.TestCase):
 		# for three more. The input goes missing before the third search of
 		# round 2 (search #9, which is the 10th get_bing_search_bar lookup).
 		tasks = self._tasks(
-			get_bing_search_bar=failing_on(10, ElementNeverAppeared("nothing matched"), value=types.SimpleNamespace(send_keys=lambda *keys: None)),
+			get_bing_search_bar=failing_on(11, ElementNeverAppeared("nothing matched"), value=types.SimpleNamespace(send_keys=lambda *keys: None)),
 		)
 		readings = iter([(0, 30), (15, 30)])
 		tasks.read_search_points = lambda: next(readings)

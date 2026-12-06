@@ -2,6 +2,7 @@ import random
 from typing import Iterable
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
+from selenium.webdriver.common.keys import Keys
 
 FIRST_INTERVAL = (0.0, 0.1)
 SECOND_INTERVAL = (0.1, 0.2)
@@ -19,6 +20,8 @@ class KeyboardUtils:
 		actions = ActionChains(self.driver, duration=0)
 
 		for key in keys:
+			if key == Keys.ENTER:
+				actions.pause(random.uniform(0.6, 1.2))
 			actions.send_keys(key)
 
 			interval = random.choices(

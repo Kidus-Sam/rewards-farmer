@@ -297,7 +297,7 @@ class QuestPages(unittest.TestCase):
 		]})
 		selectors = selectors_for(FakeDriver(children={(By.ID, "quests"): [section]}))
 
-		self.assertEqual([l.text for l in selectors.get_quest_links()], ["Weekly card"])
+		self.assertEqual([link.text for link in selectors.get_quest_links()], ["Weekly card"])
 
 	def test_no_quests_section_gives_no_links(self):
 		self.assertEqual(selectors_for(FakeDriver()).get_quest_links(), [])
@@ -313,7 +313,7 @@ class QuestPages(unittest.TestCase):
 		footer = self._link("Open Bing", "https://www.bing.com/?rwgbopen=1")
 		driver = FakeDriver(children={(By.TAG_NAME, "main"): [main], (By.TAG_NAME, "a"): [footer]})
 
-		labels = [l.text for l in selectors_for(driver).get_quest_activity_links()]
+		labels = [link.text for link in selectors_for(driver).get_quest_activity_links()]
 
 		self.assertEqual(labels, ["Search for flights", "Try Bing home"])
 

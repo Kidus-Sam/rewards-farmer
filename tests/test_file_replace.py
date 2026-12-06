@@ -10,8 +10,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from file_replace import read_file, replace_file
-import file_replace
+from rewards_farmer.file_replace import read_file, replace_file
+from rewards_farmer import file_replace
 
 
 class FileReplaceTests(unittest.TestCase):
@@ -264,7 +264,7 @@ class FileReplaceTests(unittest.TestCase):
 			"import os,sys,time",
 			"from pathlib import Path",
 			f"sys.path.insert(0,{str(Path(__file__).resolve().parents[1] / 'src')!r})",
-			"from file_replace import replace_file",
+			"from rewards_farmer.file_replace import replace_file",
 			"source,target,ready=map(Path,sys.argv[1:])",
 			"def replace(source,target):",
 			"\tos.replace(target,target.with_suffix('.old'))",
@@ -297,7 +297,7 @@ class FileReplaceTests(unittest.TestCase):
 					"import os,sys,time",
 					"from pathlib import Path",
 					f"sys.path.insert(0,{str(Path(__file__).resolve().parents[1] / 'src')!r})",
-					"from file_replace import replace_file",
+					"from rewards_farmer.file_replace import replace_file",
 					"target,ready=map(Path,sys.argv[1:])",
 					"pending=target.with_suffix('.crashed')",
 					"pending.write_text('from writer')",
@@ -426,7 +426,7 @@ class FileReplaceTests(unittest.TestCase):
 	def test_default_absence_bound_is_independent_of_a_callers_frozen_clock(self):
 		from time import monotonic
 		started = monotonic()
-		with patch("file_replace.time.monotonic", return_value=0), patch("file_replace.time.sleep", side_effect=AssertionError("Caller sleep is not the I/O clock")):
+		with patch("rewards_farmer.file_replace.time.monotonic", return_value=0), patch("rewards_farmer.file_replace.time.sleep", side_effect=AssertionError("Caller sleep is not the I/O clock")):
 			with self.assertRaises(FileNotFoundError):
 				read_file(Path(self.temp.name) / "absent")
 		self.assertGreaterEqual(monotonic() - started, 0.1)

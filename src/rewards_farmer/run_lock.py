@@ -10,8 +10,8 @@ from pathlib import Path
 import tempfile
 import time
 
-import constants
-from file_replace import read_file, replace_file
+from rewards_farmer import constants
+from rewards_farmer.file_replace import read_file, replace_file
 
 LOCK_FILE_NAME = ".rewards-farmer.lock"
 INFO_FILE_NAME = ".rewards-farmer.lock.json"

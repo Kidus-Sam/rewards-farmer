@@ -9,12 +9,18 @@ from unittest import mock
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
-import accounts
+from rewards_farmer.browser import accounts
 import dotenv
 
 
+_MODULE_PATHS = {
+	"browser": SRC / "rewards_farmer" / "browser" / "browser.py",
+	"llm_utils": SRC / "rewards_farmer" / "queries" / "llm_utils.py",
+}
+
+
 def fresh_module(name):
-	spec = importlib.util.spec_from_file_location("runtime_env_" + name, SRC / (name + ".py"))
+	spec = importlib.util.spec_from_file_location("runtime_env_" + name, _MODULE_PATHS[name])
 	module = importlib.util.module_from_spec(spec)
 	spec.loader.exec_module(module)
 	return module

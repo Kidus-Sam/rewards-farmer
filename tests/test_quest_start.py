@@ -11,8 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from selenium.webdriver.common.by import By
 from fakes import FakeDriver, FakeElement
-import element_selectors
-import rewards_tasks
+from rewards_farmer.tasks import element_selectors, rewards_tasks
 
 ACTIVATE = Path(__file__).with_name("quest_activate_outerhtml.html").read_text(encoding="utf-8").strip()
 CARD = "https://rewards.bing.com/earn/quest/WW_pcparent_HalloweenQuestROWOct26_punchcard"

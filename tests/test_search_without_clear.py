@@ -7,9 +7,8 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
-import rewards_tasks
-import element_selectors
+from selenium.common.exceptions import StaleElementReferenceException
+from rewards_farmer.tasks import element_selectors, rewards_tasks
 from fakes import FakeDriver, FakeElement
 
 

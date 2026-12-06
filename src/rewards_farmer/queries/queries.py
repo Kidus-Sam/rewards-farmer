@@ -13,6 +13,7 @@ Bing, and Bing's own autosuggest answers that question directly.
 
 import logging
 import os
+import sys
 
 from rewards_farmer.queries import query_sources
 
@@ -81,7 +82,7 @@ def related_queries(count: int):
 
 def cleanup() -> bool:
 	"""Unload local LLM models when used, without importing llm_utils in trends-only mode."""
-	if selected_source() == TRENDS:
+	if selected_source() == TRENDS or "rewards_farmer.queries.llm_utils" not in sys.modules:
 		return False
 
 	from rewards_farmer.queries import llm_utils
