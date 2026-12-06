@@ -27,11 +27,10 @@ from selenium.common.exceptions import (
 )
 from selenium.webdriver.common.by import By
 
-import rewards_tasks
-import element_selectors
-from element_selectors import ElementNotReady, ElementSelectionUtils
 from fakes import FakeDriver, FakeElement
-from rewards_tasks import ElementNeverAppeared, task_failure_report
+from rewards_farmer.tasks import element_selectors, rewards_tasks
+from rewards_farmer.tasks.element_selectors import ElementNotReady, ElementSelectionUtils
+from rewards_farmer.tasks.rewards_tasks import ElementNeverAppeared, task_failure_report
 
 # Long enough for one poll, short enough that the suite stays quick.
 # WebDriverWait sleeps 0.5s between attempts, so a wait that expires costs

@@ -1,10 +1,14 @@
 import math
+import os
 import random
+import sys
 import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import pygame
 
-from mouse_trajectory import get_final_path_with_fitts_law, get_movement_time_from_fitts_law
+from rewards_farmer.emulation.mouse_trajectory import get_final_path_with_fitts_law, get_movement_time_from_fitts_law
 
 
 WINDOW_WIDTH = 1100

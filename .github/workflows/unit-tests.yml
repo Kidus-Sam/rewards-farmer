@@ -32,7 +32,12 @@ jobs:
 
       - name: Install dependencies
         shell: bash
-        run: poetry install --no-interaction
+        run: poetry install --no-interaction --extras "llm visual-search"
+
+      - name: Lint with Ruff
+        shell: bash
+        run: |
+          poetry run ruff check .
 
       - name: Run unit tests
         shell: bash

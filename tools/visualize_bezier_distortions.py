@@ -1,8 +1,13 @@
 """Display a Bezier path with an optional, temporary distortion overlay."""
 
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+
 import pygame
 
-from mouse_trajectory import get_bezier_path, get_distorted_bezier_path
+from rewards_farmer.emulation.mouse_trajectory import get_bezier_path, get_distorted_bezier_path
 
 
 WINDOW_SIZE = (1100, 700)

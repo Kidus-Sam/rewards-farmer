@@ -27,11 +27,9 @@ from selenium.common.exceptions import (
 	SessionNotCreatedException,
 )
 
-import accounts
-import browser
-import check_selectors
-import log_utils
-import main
+from rewards_farmer import log_utils
+from rewards_farmer.browser import accounts, browser
+from rewards_farmer.cli import check_selectors, main
 
 REPO_ROOT = os.path.realpath(os.path.join(SRC, ".."))
 
@@ -107,7 +105,7 @@ class TestStartupFailures(EnvTestCase):
 			with self.subTest(phrase=phrase):
 				self._raise(exc)
 
-				with self.assertLogs("browser", logging.ERROR) as logs:
+				with self.assertLogs(browser.logger, logging.ERROR) as logs:
 					self.assertIsNone(browser.start_driver(ACCOUNT))
 
 				output = "\n".join(logs.output)
@@ -122,7 +120,7 @@ class TestStartupFailures(EnvTestCase):
 			with self.subTest(phrase=phrase):
 				self._raise(exc)
 
-				with self.assertLogs("browser", logging.ERROR) as logs:
+				with self.assertLogs(browser.logger, logging.ERROR) as logs:
 					browser.start_driver(ACCOUNT)
 
 				self.assertNotIn("already open in another Edge window", "\n".join(logs.output))
@@ -130,7 +128,7 @@ class TestStartupFailures(EnvTestCase):
 	def test_run_account_reports_a_failed_start(self):
 		self._raise(FAILURES[0][0])
 
-		with self.assertLogs("browser", logging.ERROR):
+		with self.assertLogs(browser.logger, logging.ERROR):
 			self.assertFalse(main.run_account(ACCOUNT))
 
 	def test_check_selectors_explains_instead_of_a_traceback(self):
@@ -138,7 +136,7 @@ class TestStartupFailures(EnvTestCase):
 		self._raise(FAILURES[2][0])
 
 		with mock.patch.object(log_utils, "setup_logging"):
-			with self.assertLogs("browser", logging.ERROR) as logs:
+			with self.assertLogs(browser.logger, logging.ERROR) as logs:
 				self.assertEqual(check_selectors.main(), 2)
 
 		self.assertIn("already open in another Edge window", "\n".join(logs.output))
@@ -238,12 +236,23 @@ class TestDriverEnvironment(EnvTestCase):
 
 		self.assertIn("--accept-lang=en-US", self.seen["options"].arguments)
 
+	def test_headless_env_var_set_after_import_takes_effect(self):
+		with mock.patch.object(browser, "HEADLESS", False), mock.patch.dict(
+			os.environ, {"REWARDS_HEADLESS": "true"}, clear=False
+		):
+			browser.start_driver(ACCOUNT)
+
+		self.assertIn("--headless=new", self.seen["options"].arguments)
+
 
 class TestPathsIgnoreTheWorkingDirectory(unittest.TestCase):
 	"""#71: launched from C:\\WINDOWS\\system32, the profile was created there."""
 
 	PROBE = (
-		"import constants, rewards_tasks, llm_utils, query_sources, random_image_for_visual_search as r\n"
+		"from rewards_farmer import constants\n"
+		"from rewards_farmer.tasks import rewards_tasks\n"
+		"from rewards_farmer.queries import llm_utils, query_sources\n"
+		"from rewards_farmer.cli import random_image_for_visual_search as r\n"
 		"print(rewards_tasks.VISUAL_SEARCH_IMAGE_PATH)\n"
 		"print(r.OUTPUT_FILE)\n"
 		"print(r.METADATA_FILE)\n"

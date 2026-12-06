@@ -1,5 +1,4 @@
 from contextlib import redirect_stdout
-import importlib.util
 import io
 import os
 import sys
@@ -12,9 +11,7 @@ SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 sys.path.insert(0, SRC)
 
 
-spec = importlib.util.spec_from_file_location("init_config", os.path.join(SRC, "init-config.py"))
-init_config = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(init_config)
+from rewards_farmer.cli import init_config
 
 
 class QuietOutputTestCase(unittest.TestCase):

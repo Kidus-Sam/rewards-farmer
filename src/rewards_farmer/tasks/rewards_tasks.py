@@ -1,24 +1,27 @@
+from dataclasses import dataclass, field
 import logging
-import log_utils
+import math
 import os
 import random
 import time
 from typing import Callable
+
 from selenium import webdriver
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException, TimeoutException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.remote.webelement import WebElement
-from selenium.common.exceptions import StaleElementReferenceException, TimeoutException, NoSuchElementException
-import tab_utils
-import queries
-import mouse_trajectory
-import mimic_typing
-import element_selectors
-import run_record
-import quest_steps
+from selenium.webdriver.support.ui import WebDriverWait
 
-from constants import REPO_ROOT
+from rewards_farmer import log_utils
+from rewards_farmer.browser import tab_utils
+from rewards_farmer.constants import REPO_ROOT
+from rewards_farmer.emulation import mimic_typing, mouse_trajectory
+from rewards_farmer.queries import queries
+from rewards_farmer.tasks import element_selectors
+
+import quest_steps
+import run_record
 
 VISUAL_SEARCH_IMAGE_PATH = os.path.join(REPO_ROOT, "visual_search.jpg")
 
@@ -34,7 +37,34 @@ TASKS = (
 TASK_IDS = tuple(task_id for task_id, _, _ in TASKS)
 REWARDS_HOME_URL = "https://rewards.bing.com/"
 
+DEFAULT_SEARCH_COOLDOWN_MIN_SECONDS = 8.0
+DEFAULT_SEARCH_COOLDOWN_MAX_SECONDS = 12.0
+
 logger = logging.getLogger(__name__)
+
+
+def _parse_non_negative_float(env_var: str, default: float) -> float:
+	raw = os.environ.get(env_var, "").strip()
+	if not raw:
+		return default
+	try:
+		value = float(raw)
+	except ValueError:
+		logger.warning("Invalid %s=%r; using %.1f seconds.", env_var, raw, default)
+		return default
+	if not math.isfinite(value) or value < 0:
+		logger.warning("Invalid %s=%r; using %.1f seconds.", env_var, raw, default)
+		return default
+	return value
+
+
+def get_search_cooldown_bounds() -> tuple[float, float]:
+	"""Return (min_seconds, max_seconds) to wait between Bing searches."""
+	min_s = _parse_non_negative_float("SEARCH_COOLDOWN_MIN_SECONDS", DEFAULT_SEARCH_COOLDOWN_MIN_SECONDS)
+	max_s = _parse_non_negative_float("SEARCH_COOLDOWN_MAX_SECONDS", DEFAULT_SEARCH_COOLDOWN_MAX_SECONDS)
+	if min_s > max_s:
+		return max_s, min_s
+	return min_s, max_s
 
 
 class ElementNeverAppeared(TimeoutException):
@@ -96,6 +126,42 @@ def task_failure_report(exc: BaseException, progress: str | None = None) -> tupl
 	return "FAIL", f"{progress}, then {cause}"
 
 
+@dataclass
+class RunSummary:
+	"""Structured outcome summary for one account's task run."""
+
+	ok: int = 0
+	skip: int = 0
+	fail: int = 0
+	search_points_before: tuple[int, int] | None = None
+	search_points_after: tuple[int, int] | None = None
+	bonus_points_claimed: int = 0
+	total_points_before: int | None = None
+	total_points_after: int | None = None
+	outcomes: list[tuple[str, str, str | None]] = field(default_factory=list)
+
+	@property
+	def search_points_delta(self) -> int | None:
+		if self.search_points_before is None or self.search_points_after is None:
+			return None
+		return max(0, self.search_points_after[0] - self.search_points_before[0])
+
+	@property
+	def total_points_delta(self) -> int | None:
+		if self.total_points_before is None or self.total_points_after is None:
+			return None
+		return self.total_points_after - self.total_points_before
+
+	@property
+	def points_earned(self) -> int | None:
+		"""Total points earned in this run (including bonus points)."""
+		if self.total_points_delta is not None:
+			return self.total_points_delta
+		if self.search_points_delta is not None or self.bonus_points_claimed > 0:
+			return (self.search_points_delta or 0) + self.bonus_points_claimed
+		return None
+
+
 class RewardsTaskUtils:
 	def __init__(self, driver: webdriver.Edge):
 		self.driver = driver
@@ -123,6 +189,9 @@ class RewardsTaskUtils:
 		# How far the running task got, for the report if it stops part way.
 		# complete_all_tasks clears it before each task.
 		self.progress: str | None = None
+		self._search_points_before: tuple[int, int] | None = None
+		self._search_points_after: tuple[int, int] | None = None
+		self._bonus_points_claimed: int = 0
 
 		self.mouse = mouse_trajectory.MouseUtils(driver)
 		self.keyboard = mimic_typing.KeyboardUtils(driver)
@@ -317,6 +386,52 @@ class RewardsTaskUtils:
 		except element_selectors.ElementNotReady:
 			return self.wait_for_element(self.elements.get_explore_on_bing_elements)
 
+	def _sleep_search_cooldown(self):
+		min_s, max_s = get_search_cooldown_bounds()
+		delay = random.uniform(min_s, max_s)
+		logger.debug("Waiting %.1fs for search cooldown...", delay)
+		time.sleep(delay)
+
+	def _run_explore_card_search(self, card, query: str):
+		self.move_to_and_click(card)
+		self.tab_utils.switch_to_other_tab()
+
+		search_bar = self.wait_for_element(self.elements.get_bing_search_bar)
+		# Click and clear the search bar directly if available rather than relying on auto-focus.
+		if hasattr(search_bar, "click"):
+			try:
+				search_bar.click()
+			except Exception:
+				pass
+		if hasattr(search_bar, "clear"):
+			try:
+				search_bar.clear()
+			except Exception:
+				pass
+
+		# Type the query first, pause briefly so Bing's input/autosuggest handlers
+		# populate `pq`, then submit with Enter.
+		self.keyboard.send_keys(query)
+		time.sleep(random.uniform(0.6, 1.2))
+		self.keyboard.send_keys(Keys.ENTER)
+
+		# Wait for Bing Rewards' search cooldown and quest telemetry before closing the tab.
+		self._sleep_search_cooldown()
+
+		current_url = getattr(self.driver, "current_url", "") or ""
+		if isinstance(current_url, str) and "bing.com/search" not in current_url.lower() and hasattr(search_bar, "submit"):
+			try:
+				search_bar.submit()
+				time.sleep(random.uniform(3.0, 4.0))
+				current_url = getattr(self.driver, "current_url", "") or ""
+			except Exception:
+				pass
+
+		logger.debug("Explore on Bing search %r landed on %s", query, current_url)
+
+		self.tab_utils.switch_to_other_tab()
+		self.tab_utils.close_all_other_tabs()
+
 	def complete_explore_on_bing_tasks(self):
 		self.switch_to_earn_page()
 
@@ -331,6 +446,7 @@ class RewardsTaskUtils:
 
 		total = len(explore_on_bing_links)
 		self.progress = f"searched 0 of {total} cards"
+		first_pass_queries: dict[int, str] = {}
 
 		for number in range(1, total + 1):
 			# Read again before every card. Coming back from the search tab
@@ -345,34 +461,62 @@ class RewardsTaskUtils:
 			card = cards[number - 1]
 			desc = self.elements.extract_card_descriptions(card)
 			query = queries.search_query_for_task(desc)
-
-			self.move_to_and_click(card)
-			self.tab_utils.switch_to_other_tab()
-
-			self.wait_for_element(self.elements.get_bing_search_bar)
-
-			# search bar should be auto-focused
-
-			self.keyboard.send_keys(f"{query} -noai{Keys.ENTER}")
-
-			time.sleep(random.uniform(2, 3))
-
-			self.tab_utils.switch_to_other_tab()
-			self.tab_utils.close_all_other_tabs()
+			first_pass_queries[number] = query
+			logger.info("Explore on Bing card %s/%s [desc=%r] -> searching %r", number, total, desc, query)
+			self._run_explore_card_search(card, query)
 
 			self.progress = f"searched {number} of {total} cards"
 
 		time.sleep(random.uniform(1, 2)) # allow card statuses to update
 
-		for card in self._explore_on_bing_cards():
-			if not self.elements.card_is_complete(card):
-				logger.warning(
-					"Explore on Bing Card [desc=%r] is not complete after searching. Please check manually.",
-					self.elements.extract_card_descriptions(card)
-				)
+		# If any card still looks incomplete, refresh the Rewards page once so we
+		# are not reading stale pre-search DOM state before deciding to retry.
+		cards = self._explore_on_bing_cards()
+		if any(not self.elements.card_is_complete(card) for card in cards) and hasattr(self.driver, "refresh"):
+			try:
+				self.driver.refresh()
+				time.sleep(random.uniform(2, 3))
+			except Exception:
+				pass
+
+		for number in range(1, total + 1):
+			cards = self._explore_on_bing_cards()
+			if number > len(cards):
+				break
+			card = cards[number - 1]
+			if self.elements.card_is_complete(card):
+				continue
+
+			desc = self.elements.extract_card_descriptions(card)
+			prev_query = first_pass_queries.get(number, "")
+			matched = queries.query_sources.match_quest_keyword_query(desc)
+			retry_query = matched if (matched and matched != prev_query) else queries.query_sources.direct_keywords_from_description(desc)
+			if retry_query and retry_query != prev_query:
+				logger.info("Retrying incomplete Explore on Bing card [desc=%r] with %r", desc, retry_query)
+				self._run_explore_card_search(card, retry_query)
+				time.sleep(random.uniform(1, 2))
+				if hasattr(self.driver, "refresh"):
+					try:
+						self.driver.refresh()
+						time.sleep(random.uniform(2, 3))
+					except Exception:
+						pass
+				cards = self._explore_on_bing_cards()
+				if number <= len(cards) and self.elements.card_is_complete(cards[number - 1]):
+					continue
+
+			logger.warning(
+				"Explore on Bing Card [desc=%r] is not complete after searching. Please check manually.",
+				desc,
+			)
 
 	def complete_visual_search(self):
 		self.switch_to_earn_page()
+
+		if not os.path.exists(VISUAL_SEARCH_IMAGE_PATH):
+			logger.info("visual_search.jpg not found. Generating visual search image...")
+			from rewards_farmer.cli import random_image_for_visual_search
+			random_image_for_visual_search.get_random_image()
 
 		try:
 			self.elements.get_open_visual_search_sidebar()
@@ -539,6 +683,8 @@ class RewardsTaskUtils:
 		# therefore leaves points on the table and still reports success.
 		# Measure, search, measure again.
 		points_earned, max_pts = self.read_search_points()
+		self._search_points_before = (points_earned, max_pts)
+		self._search_points_after = (points_earned, max_pts)
 
 		logger.info("Search points before: %s/%s", points_earned, max_pts)
 
@@ -576,6 +722,7 @@ class RewardsTaskUtils:
 				if points_earned < max_pts:
 					raise
 			sent += batch
+			self._search_points_after = (points_earned, max_pts)
 
 			logger.info(
 				"Round %s: %s searches -> %s/%s",
@@ -733,7 +880,7 @@ class RewardsTaskUtils:
 			self._searches_sent = sent
 			self.progress = f"sent {sent} {'search' if sent == 1 else 'searches'}"
 
-			time.sleep(random.uniform(5.5, 7.5))
+			self._sleep_search_cooldown()
 
 		self.driver.get(REWARDS_HOME_URL)
 		self.tab_utils.ensure_focus()
@@ -795,14 +942,43 @@ class RewardsTaskUtils:
 		self.progress = "opened the bonus panel"
 
 		try:
+			sidebar_bonus = self.elements.get_bonus_points_from_sidebar()
+		except Exception:
+			sidebar_bonus = None
+
+		before_balance = self.read_total_points()
+
+		try:
 			self.wait_for_then_click(self.elements.get_claim_bonus_points_button)
 		except TimeoutException:
 			logger.warning("Could not find the 'Claim Bonus Points' button. There are likely no bonus points to claim at this time.")
+			return
 
-	def complete_all_tasks(self, *, only=None):
+		after_balance = self.read_total_points()
+		if before_balance is not None and after_balance is not None and after_balance > before_balance:
+			self._bonus_points_claimed = after_balance - before_balance
+		elif sidebar_bonus is not None:
+			self._bonus_points_claimed = sidebar_bonus
+
+		if self._bonus_points_claimed > 0:
+			logger.info("Claimed %s bonus points.", self._bonus_points_claimed)
+
+	def read_total_points(self) -> int | None:
+		"""Best-effort read of the total Rewards points balance; returns None if unavailable."""
+		try:
+			return self.elements.get_total_points_balance()
+		except Exception:
+			return None
+
+	def complete_all_tasks(self, *, only=None) -> RunSummary:
 		# Each task is run independently. The Rewards UI differs by market and
 		# changes between deploys, so a task the current variant does not ship
 		# must not take the remaining ones down with it.
+		self._search_points_before = None
+		self._search_points_after = None
+		self._bonus_points_claimed = 0
+		summary = RunSummary(total_points_before=self.read_total_points())
+
 		for task_id, name, method in TASKS:
 			if only is not None and task_id not in only:
 				continue
@@ -821,10 +997,17 @@ class RewardsTaskUtils:
 			try:
 				getattr(self, method)()
 				logger.info("[OK] %s", name)
+				summary.ok += 1
+				summary.outcomes.append((name, "OK", None))
 				completed = True
 			except Exception as exc:
 				tag, reason = task_failure_report(exc, self.progress)
 				outcome = "skip" if tag == "SKIP" else "fail"
+				if tag == "SKIP":
+					summary.skip += 1
+				else:
+					summary.fail += 1
+				summary.outcomes.append((name, tag, reason))
 
 				logger.log(
 					logging.WARNING if tag == "SKIP" else logging.ERROR,
@@ -841,3 +1024,10 @@ class RewardsTaskUtils:
 				self.return_to_rewards_home()
 			run_record.emit("task_end", task=task_id, name=name, outcome=outcome, detail=reason,
 				progress=self.progress, duration_ms=round((time.monotonic() - began) * 1000))
+
+		summary.search_points_before = self._search_points_before
+		summary.search_points_after = self._search_points_after
+		summary.bonus_points_claimed = self._bonus_points_claimed
+		summary.total_points_after = self.read_total_points()
+
+		return summary

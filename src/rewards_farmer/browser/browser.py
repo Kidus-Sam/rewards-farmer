@@ -14,8 +14,8 @@ from xml.parsers.expat import ExpatError
 from selenium import webdriver
 from selenium.common.exceptions import NoSuchDriverException, WebDriverException
 
-import accounts
-import log_utils
+from rewards_farmer.browser import accounts
+from rewards_farmer import log_utils
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +60,16 @@ def _macos_app_executable(bundle: Path) -> Path | None:
 		return None
 
 
+HEADLESS = os.environ.get("REWARDS_HEADLESS", "").strip().lower() in ("1", "true", "yes")
+
+
 def headless_enabled() -> bool:
-	return os.environ.get("REWARDS_HEADLESS", "").strip().lower() in ("1", "true", "yes")
+	return HEADLESS or os.environ.get("REWARDS_HEADLESS", "").strip().lower() in ("1", "true", "yes")
+
+
+def is_headless() -> bool:
+	"""Alias for headless_enabled() (supports .env loaded after import)."""
+	return headless_enabled()
 
 
 def build_options(account: accounts.Account, *, headless: bool | None = None) -> webdriver.EdgeOptions:

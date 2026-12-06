@@ -30,10 +30,9 @@ from selenium.common.exceptions import (
 	WebDriverException,
 )
 
-import accounts
-import browser
-import main
-import constants
+from rewards_farmer import constants
+from rewards_farmer.browser import accounts, browser
+from rewards_farmer.cli import main
 
 # Names that have to be refused, with the reason each one is not simply a
 # directory sitting under data-dir.

@@ -14,7 +14,7 @@ Bing, and Bing's own autosuggest answers that question directly.
 import logging
 import os
 
-import query_sources
+from rewards_farmer.queries import query_sources
 
 # llm_utils is imported inside the llm branch rather than here. It imports
 # ollama at module scope, so importing it eagerly would make the ollama package
@@ -55,7 +55,7 @@ def search_query_for_task(task_description: str) -> str:
 
 		return task_description.lower()
 
-	import llm_utils
+	from rewards_farmer.queries import llm_utils
 
 	return llm_utils.get_search_query_from_task_description(task_description)
 
@@ -73,6 +73,6 @@ def related_queries(count: int):
 		# nouns.txt is already in the repo for exactly this kind of seed.
 		return query_sources.wordlist_queries(count)
 
-	import llm_utils
+	from rewards_farmer.queries import llm_utils
 
 	return llm_utils.get_related_search_queries(llm_utils.get_random_noun(), num_queries=count)

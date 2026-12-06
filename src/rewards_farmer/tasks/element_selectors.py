@@ -601,6 +601,32 @@ return (
 	def get_points_breakdown_button(self):
 		return self._button_containing(Labels.POINTS_BREAKDOWN)
 
+	def get_total_points_balance(self) -> int:
+		"""Best-effort parse of the user's total Rewards points balance on the dashboard."""
+		selectors = (
+			(By.ID, "balanceToolTipDiv"),
+			(By.CSS_SELECTOR, "[data-testid='available-points']"),
+			(By.CSS_SELECTOR, "mee-rewards-user-points-details .pointsValue"),
+			(By.CSS_SELECTOR, ".pointsValue"),
+			(By.CSS_SELECTOR, "[aria-label*='Available points' i]"),
+			(By.CSS_SELECTOR, "[aria-label*='available points' i]"),
+		)
+
+		for by, value in selectors:
+			for element in self.driver.find_elements(by, value):
+				try:
+					text = (element.text or "").strip()
+					if not text:
+						text = (element.get_dom_attribute("aria-label") or "").strip()
+				except StaleElementReferenceException:
+					continue
+
+				match = re.search(r"([\d,]+)", text)
+				if match:
+					return int(match.group(1).replace(",", ""))
+
+		raise NoSuchElementException("total Rewards points balance not found on page")
+
 	def get_close_button_on_points_breakdown(self):
 		return self.get_generic_sidebar_close_button()
 
@@ -650,6 +676,23 @@ return (
 	def get_claim_bonus_points_button(self):
 		return self._sidebar_control((Labels.CLAIM,))
 
+	def get_bonus_points_from_sidebar(self) -> int | None:
+		"""Best-effort parse of the bonus points amount shown in the bonus sidebar."""
+		sidebar = self.get_sidebar_section()
+		text = (sidebar.text or "").strip()
+		if not text:
+			return None
+
+		match = re.search(r"(?:\+\s*)?([\d,]+)\s*(?:points?|pts?)\b", text, re.IGNORECASE)
+		if match:
+			return int(match.group(1).replace(",", ""))
+
+		match = re.search(r"\+\s*([\d,]+)", text)
+		if match:
+			return int(match.group(1).replace(",", ""))
+
+		return None
+
 	def get_generic_sidebar_close_button(self):
 		return self._sidebar_control(("close", "dismiss"), close=True)
 
@@ -684,8 +727,11 @@ return (
 	# ------------------------------------------------------------------
 
 	def get_bing_search_bar(self):
-		# Bing uses a textarea on home and an input on results pages.
-		return self.driver.find_element(By.ID, "sb_form_q")
+		# Bing uses a textarea on home and an input on results pages (#sb_form_q).
+		try:
+			return self.driver.find_element(By.ID, "sb_form_q")
+		except NoSuchElementException:
+			return self.driver.find_element(By.TAG_NAME, "textarea")
 
 	def get_clear_bing_search_query_button(self):
 		return self.driver.find_element(By.ID, "sw_clx")

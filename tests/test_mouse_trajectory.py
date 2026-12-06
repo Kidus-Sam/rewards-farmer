@@ -21,8 +21,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-import mouse_trajectory
-from mouse_trajectory import (
+from rewards_farmer.emulation import mouse_trajectory
+from rewards_farmer.emulation.mouse_trajectory import (
 	MouseUtils,
 	choose_target_in_element,
 	get_final_path_from_real_time,

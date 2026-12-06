@@ -11,7 +11,7 @@ import random
 import numpy as np
 from typing import Callable
 
-import log_utils
+from rewards_farmer import log_utils
 
 logger = logging.getLogger(__name__)
 

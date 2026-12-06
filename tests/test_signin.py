@@ -28,8 +28,8 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-import accounts
-import signin
+from rewards_farmer.browser import accounts
+from rewards_farmer.cli import signin
 
 SIGNIN_SCRIPT = os.path.join(os.path.dirname(__file__), "..", "src", "signin.py")
 

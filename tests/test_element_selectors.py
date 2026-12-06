@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
-import element_selectors
+from rewards_farmer.tasks import element_selectors
 from fakes import FakeDriver, FakeElement
 
 STATUS_SELECTOR = "div.flex.w-full.items-center.gap-2"

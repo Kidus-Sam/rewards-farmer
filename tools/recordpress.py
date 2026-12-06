@@ -1,16 +1,20 @@
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+
 import keyboard as kb
 import pygetwindow as pygw
 from matplotlib import pyplot as plt
 from selenium import webdriver
 
-import accounts
+from rewards_farmer.browser import accounts
 
 keypress_times: list[float] = []
 
 def key_event_handler(event: kb.KeyboardEvent):
 	if event.event_type == kb.KEY_DOWN:
 		timestamp = event.time
-		key = event.name
 
 		window = pygw.getActiveWindow()
 

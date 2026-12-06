@@ -14,7 +14,7 @@ import os
 import re
 from dataclasses import dataclass
 
-from constants import DEFAULT_ROOT_DATA_DIR
+from rewards_farmer.constants import DEFAULT_ROOT_DATA_DIR
 
 ACCOUNTS_ENV_VAR = "REWARDS_ACCOUNTS"
 DATA_DIR_ENV_VAR = "USER_DATA_DIR"

@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from selenium.common.exceptions import NoSuchElementException, TimeoutException, WebDriverException
 
-import rewards_tasks
+from rewards_farmer.tasks import rewards_tasks
 
 HOME = rewards_tasks.REWARDS_HOME_URL
 BING_RESULTS = "https://www.bing.com/search?q=weather"

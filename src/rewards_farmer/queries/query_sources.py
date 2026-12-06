@@ -20,6 +20,7 @@ points; a run that dies costs the rest of the day's points too.
 """
 
 import json
+import logging
 import os
 import random
 import re
@@ -28,7 +29,9 @@ import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 
-from constants import REPO_ROOT
+from rewards_farmer.constants import REPO_ROOT
+
+logger = logging.getLogger(__name__)
 
 TRENDS_URL = "https://trends.google.com/trending/rss?geo={geo}"
 WIKIPEDIA_URL = "https://en.wikipedia.org/api/rest_v1/feed/featured/{y}/{m:02d}/{d:02d}"
@@ -51,7 +54,38 @@ INSTRUCTION_WORDS = {
 	"you", "use", "using", "find", "get", "with", "and", "or", "of", "in",
 	"at", "by", "now", "today", "this", "that", "these", "those", "learn",
 	"discover", "explore", "check", "see", "our", "more", "about", "how",
+	"points", "point", "pts", "reward", "rewards", "earn", "complete",
+	"completed", "daily", "activity", "card", "favorite", "favourite",
+	"local", "best", "top", "options", "option", "information",
+	"details", "online", "try", "just", "want", "need", "help", "looking",
+	"things", "places", "ways", "way", "any", "word",
 }
+
+# Common Microsoft Rewards "Explore on Bing" intent categories mapped to concrete
+# queries that reliably trigger Bing's quest classifier.
+QUEST_KEYWORD_PATTERNS: tuple[tuple[tuple[str, ...], str], ...] = (
+	(("lyrics",), "bohemian rhapsody lyrics"),
+	(("weather", "forecast"), "weather forecast today"),
+	(("flight", "flights", "airfare", "airline"), "cheap flights"),
+	(("hotel", "hotels", "lodging"), "hotels near me"),
+	(("restaurant", "restaurants", "places to eat", "dining"), "restaurants near me"),
+	(("recipe", "recipes", "cook", "cooking"), "easy pasta recipe"),
+	(("movie", "movies", "showtime", "showtimes", "cinema"), "movies playing near me"),
+	(("translate", "translation"), "translate hello to spanish"),
+	(("currency", "exchange rate"), "usd to eur exchange rate"),
+	(("stock", "stocks", "share price"), "msft stock price"),
+	(("news", "headline", "headlines"), "world news today"),
+	(("sport", "sports", "score", "scores"), "nba scores today"),
+	(("shopping", "deals", "compare prices", "price"), "laptop deals"),
+	(("direction", "directions", "route", "map"), "directions to nearest airport"),
+	(("job", "jobs", "career"), "software engineer jobs"),
+	(("define", "definition", "meaning"), "define serendipity"),
+	(("calculator", "calculate"), "mortgage calculator"),
+	(("health", "workout", "symptoms"), "healthy breakfast ideas"),
+	(("travel", "vacation", "destination"), "best vacation destinations"),
+	(("flower", "flowers", "florist"), "flower delivery near me"),
+	(("videogame", "videogames", "video game", "video games", "gaming"), "minecraft video game"),
+)
 
 
 def _fetch(url: str) -> str | None:
@@ -75,7 +109,7 @@ def trending_queries(geo: str = "US") -> list[str]:
 
 	if not body:
 		return []
-
+	logger.info("Fetched %d bytes from Google Trends", len(body))
 	# The channel carries a <title> of its own before any item, so the first
 	# match is the feed name rather than a query.
 	titles = re.findall(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", body, re.S)
@@ -121,6 +155,7 @@ def suggestions(seed: str) -> list[str]:
 	if not body:
 		return []
 
+	logger.info("Fetched %d bytes from Bing autosuggest for %r", len(body), seed)
 	try:
 		payload = json.loads(body)
 	except json.JSONDecodeError:
@@ -159,24 +194,55 @@ def _clean(text: str) -> str:
 	return " ".join(text.split()).strip().lower()
 
 
+def direct_keywords_from_description(description: str) -> str | None:
+	"""Extract direct content keywords from a card description, stripping instructions and numbers."""
+	words = [
+		w
+		for w in _clean(description).split()
+		if w not in INSTRUCTION_WORDS and not w.isdigit()
+	]
+	if not words:
+		return None
+	return " ".join(words[:5])
+
+
+def match_quest_keyword_query(description: str) -> str | None:
+	"""Return a concrete query when a known Rewards quest intent pattern matches."""
+	cleaned = _clean(description)
+	if not cleaned:
+		return None
+
+	padded = f" {cleaned} "
+	for triggers, query in QUEST_KEYWORD_PATTERNS:
+		for trigger in triggers:
+			if f" {trigger} " in padded:
+				return query
+
+	return None
+
+
 def query_from_task_description(description: str) -> str | None:
 	"""A search query for a task phrased as an instruction.
 
-	"Search on Bing to compare checking and savings account options" becomes
-	the content words, then whatever Bing suggests for them, so the query is
-	one Bing already recognises rather than the sentence itself.
+	Matches known Rewards quest intents first, then extracts content keywords
+	and only accepts a Bing autosuggest expansion if it preserves at least one
+	keyword from the seed so autosuggest cannot drift off-topic.
 	"""
-	words = [w for w in _clean(description).split() if w not in INSTRUCTION_WORDS]
+	matched = match_quest_keyword_query(description)
+	if matched:
+		return matched
 
-	if not words:
+	seed = direct_keywords_from_description(description)
+	if not seed:
 		return None
 
-	seed = " ".join(words[:6])
+	seed_tokens = set(seed.split())
 	options = suggestions(seed)
+	for option in options:
+		if any(token in option.split() for token in seed_tokens):
+			return option
 
-	# Prefer a suggestion, since it is a query Bing has seen. The trimmed
-	# sentence is a reasonable fallback and still beats typing the imperative.
-	return options[0] if options else seed
+	return seed
 
 
 def related_queries(count: int, seed: str | None = None) -> list[str]:
