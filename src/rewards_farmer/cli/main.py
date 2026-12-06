@@ -7,6 +7,7 @@ import dotenv
 from rewards_farmer import log_utils
 from rewards_farmer.browser import accounts, browser, desktop_utils
 from rewards_farmer.constants import DOTENV_PATH
+from rewards_farmer.queries import queries
 from rewards_farmer.tasks import rewards_tasks
 
 HEADLESS = browser.HEADLESS
@@ -117,27 +118,30 @@ def main() -> int:
 	started = 0
 	_session_summaries.clear()
 
-	for account in configured:
-		if len(configured) > 1:
-			logger.info("=== account: %s ===", account.name)
+	try:
+		for account in configured:
+			if len(configured) > 1:
+				logger.info("=== account: %s ===", account.name)
 
-		# One account must not be able to end the batch. complete_all_tasks
-		# already contains a task that fails, and run_account names the profile
-		# that is already open, but everything else - a driver that will not
-		# start for some other reason, the browser dying mid-run, a page that
-		# never loads - reached here and took the remaining accounts with it.
-		# KeyboardInterrupt is deliberately not caught: Ctrl-C means stop.
-		try:
-			if run_account(account):
-				started += 1
-		except Exception as exc:
-			logger.error(
-				"[FAIL] %s: %s: %s",
-				account.name,
-				type(exc).__name__,
-				log_utils.exception_summary(exc),
-				exc_info=logger.isEnabledFor(logging.DEBUG),
-			)
+			# One account must not be able to end the batch. complete_all_tasks
+			# already contains a task that fails, and run_account names the profile
+			# that is already open, but everything else - a driver that will not
+			# start for some other reason, the browser dying mid-run, a page that
+			# never loads - reached here and took the remaining accounts with it.
+			# KeyboardInterrupt is deliberately not caught: Ctrl-C means stop.
+			try:
+				if run_account(account):
+					started += 1
+			except Exception as exc:
+				logger.error(
+					"[FAIL] %s: %s: %s",
+					account.name,
+					type(exc).__name__,
+					log_utils.exception_summary(exc),
+					exc_info=logger.isEnabledFor(logging.DEBUG),
+				)
+	finally:
+		queries.cleanup()
 
 	if len(configured) > 1:
 		logger.info("%s/%s accounts ran", started, len(configured))

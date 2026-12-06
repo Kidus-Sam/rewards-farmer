@@ -758,10 +758,11 @@ class ProgressInsideTasks(unittest.TestCase):
 		self.assertIn("[SKIP] Visual search: not available in this UI variant", output)
 
 	def test_required_searches_count_every_search_across_rounds(self):
-		# 0/30 asks for ten searches, 15/30 after them for five more. The
-		# input goes missing before the third search of that round.
+		# At 5 points/search, 0/30 asks for six searches and 15/30 after them
+		# for three more. The input goes missing before the third search of
+		# round 2 (search #9, which is the 10th get_bing_search_bar lookup).
 		tasks = self._tasks(
-			get_bing_search_bar=failing_on(15, ElementNeverAppeared("nothing matched"), value=types.SimpleNamespace(send_keys=lambda *keys: None)),
+			get_bing_search_bar=failing_on(10, ElementNeverAppeared("nothing matched"), value=types.SimpleNamespace(send_keys=lambda *keys: None)),
 		)
 		readings = iter([(0, 30), (15, 30)])
 		tasks.read_search_points = lambda: next(readings)
@@ -771,7 +772,7 @@ class ProgressInsideTasks(unittest.TestCase):
 			output = self._report(tasks, "complete_required_searches")
 
 		self.assertIn(
-			"[FAIL] Required searches: sent 12 searches, then the next element never appeared",
+			"[FAIL] Required searches: sent 8 searches, then the next element never appeared",
 			output,
 		)
 

@@ -68,12 +68,13 @@ For signing into multiple accounts properly, see the [relevant notice](#proper-s
 
 ### Where search queries come from
 
-The bot needs short strings to type into Bing. Two backends produce them, set with `QUERY_SOURCE`:
+The bot needs short strings to type into Bing. Three backends produce them, set with `QUERY_SOURCE`:
 
 | `QUERY_SOURCE` | Needs | Notes |
 | --- | --- | --- |
-| `llm` (default) | OpenRouter or Ollama account + model | `llm` via Ollama is the current behaviour, unchanged |
-| `trends` | nothing | Google Trends, Wikipedia and Bing autosuggest |
+| `llm` (default) | Gemini, OpenRouter, or Ollama model | Generates both Explore on Bing and daily search queries |
+| `trends` | nothing | Google Trends, Wikipedia, Bing autosuggest, and `nouns.txt` (with anti-repetition history in `.recent_queries.json`) |
+| `hybrid` | Gemini, OpenRouter, or Ollama model | Uses the LLM only for Explore on Bing quests and keyless `trends` for daily searches |
 
 ```sh
 QUERY_SOURCE=trends python src/main.py          # bash
@@ -82,26 +83,37 @@ $env:QUERY_SOURCE="trends"; python src/main.py  # PowerShell
 
 `trends` needs no account, no API key and no model download, so the LLM setup below is optional if you use it. If every feed is unreachable it falls back to `nouns.txt` rather than failing the run.
 
-If you would like to use LLMs, you should also configure an LLM provider through a `.env` file in the project root. The script now talks to either OpenRouter or a local OpenAI-compatible LLM endpoint depending on `LLM_PROVIDER`.
+If you would like to use LLMs (`QUERY_SOURCE=llm` or `hybrid`), configure an LLM provider through a `.env` file in the project root. Supported `LLM_PROVIDER` values are `gemini` (Google AI Studio), `openrouter`, and `local` (Ollama / OpenAI-compatible).
 
-A sample `nouns.txt` file is included in the project root and can be modified by the user to contain seed words for an LLM to complete 20 searches. The wordlist should be separated by newline.
+A sample `nouns.txt` file is included in the project root and can be modified by the user to contain seed words for search queries. The wordlist should be separated by newline.
 
 Example `.env` values:
 
 ```env
-LLM_PROVIDER=openrouter
-OPENROUTER_API_KEY=your_key_here
-OPENROUTER_MODEL=openai/gpt-4o-mini
+QUERY_SOURCE=hybrid
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your_ai_studio_key_here
+GEMINI_MODEL=gemini-2.5-flash-lite
 
-# Or use a local endpoint instead
+# Or OpenRouter
+# LLM_PROVIDER=openrouter
+# OPENROUTER_API_KEY=your_key_here
+# OPENROUTER_MODEL=openai/gpt-4o-mini
+
+# Or a local Ollama endpoint (auto-unloads on exit to free RAM/VRAM)
 # LLM_PROVIDER=local
 # LOCAL_LLM_BASE_URL=http://localhost:11434/v1
-# LOCAL_LLM_MODEL=gemma3:4b
+# LOCAL_LLM_MODEL=gemma4:e4b
+# UNLOAD_LOCAL_LLM_ON_EXIT=true
+
+# Search pacing & task controls
+POINTS_PER_SEARCH=5
+SEARCH_COOLDOWN_MIN_SECONDS=8.0
+SEARCH_COOLDOWN_MAX_SECONDS=12.0
+# REWARDS_SKIP_TASKS=visual_search
 ```
 
-For OpenRouter, the code uses the OpenAI-compatible chat completions API at `https://openrouter.ai/api/v1/chat/completions`. For local models, the endpoint must also be OpenAI-compatible. More configuration options can be found in [`.env.example`](.env.example).
-
-If the configuration options are not provided, they default to `LLM_PROVIDER=local`, `LOCAL_LLM_BASE_URL=http://localhost:11434/v1`, `LOCAL_LLM_MODEL=gemma4:cloud`, and `OPENROUTER_MODEL=openrouter/free`.
+More configuration options can be found in [`.env.example`](.env.example). Installed console scripts (`rewards-farmer`, `rewards-config`, `rewards-check-selectors`, `rewards-signin`, `rewards-visual-image`) are also available alongside the `python src/...` entrypoints.
 
 You must also provide an image for the script to upload to complete the visual search task. A helper script is included at `src/random_image_for_visual_search.py` that will download an image from Wikipedia named `visual_search.jpg` into the project root for you. You may also provide an image of your own, just ensure that the absolute path of the image is placed in the `VISUAL_SEARCH_IMAGE_PATH` constant at the top of `rewards_tasks.py`.
 

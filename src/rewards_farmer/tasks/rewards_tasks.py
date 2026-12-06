@@ -39,8 +39,25 @@ REWARDS_HOME_URL = "https://rewards.bing.com/"
 
 DEFAULT_SEARCH_COOLDOWN_MIN_SECONDS = 8.0
 DEFAULT_SEARCH_COOLDOWN_MAX_SECONDS = 12.0
+DEFAULT_POINTS_PER_SEARCH = 5
 
 logger = logging.getLogger(__name__)
+
+
+def get_points_per_search() -> int:
+	"""Return points earned per Bing search (default 5, override with POINTS_PER_SEARCH)."""
+	raw = os.environ.get("POINTS_PER_SEARCH", "").strip()
+	if not raw:
+		return DEFAULT_POINTS_PER_SEARCH
+	try:
+		value = int(raw)
+	except ValueError:
+		logger.warning("Invalid POINTS_PER_SEARCH=%r; using %s.", raw, DEFAULT_POINTS_PER_SEARCH)
+		return DEFAULT_POINTS_PER_SEARCH
+	if value <= 0:
+		logger.warning("Invalid POINTS_PER_SEARCH=%r; using %s.", raw, DEFAULT_POINTS_PER_SEARCH)
+		return DEFAULT_POINTS_PER_SEARCH
+	return value
 
 
 def _parse_non_negative_float(env_var: str, default: float) -> float:
@@ -65,6 +82,18 @@ def get_search_cooldown_bounds() -> tuple[float, float]:
 	if min_s > max_s:
 		return max_s, min_s
 	return min_s, max_s
+
+
+def get_skipped_tasks() -> set[str]:
+	"""Return normalized task keys configured to skip via REWARDS_SKIP_TASKS."""
+	raw = os.environ.get("REWARDS_SKIP_TASKS", "").strip()
+	if not raw:
+		return set()
+	return {
+		part.strip().lower().replace("-", "_").replace(" ", "_")
+		for part in raw.split(",")
+		if part.strip()
+	}
 
 
 class ElementNeverAppeared(TimeoutException):
@@ -692,12 +721,16 @@ class RewardsTaskUtils:
 		self._searches_sent = 0
 		self.progress = "sent 0 searches"
 
+		points_per_search = get_points_per_search()
+
 		for round_number in range(1, max_rounds + 1):
 			if points_earned >= max_pts:
 				break
 
-			# Assume the lower known rate so a round never overshoots by much.
-			searches = max(1, (max_pts - points_earned) // 3)
+			# Use the higher/configured rate (default 5 pts/search) so 5-pt
+			# markets never overshoot with wasted searches or LLM calls, while
+			# 3-pt markets still converge cleanly across rounds.
+			searches = max(1, math.ceil((max_pts - points_earned) / points_per_search))
 
 			previous = points_earned
 			try:
@@ -863,7 +896,12 @@ class RewardsTaskUtils:
 
 		self.dismiss_cookie_consent()
 
-		self.wait_for_element(self.elements.get_bing_search_bar)
+		search_bar = self.wait_for_element(self.elements.get_bing_search_bar)
+		if hasattr(search_bar, "click"):
+			try:
+				search_bar.click()
+			except Exception:
+				pass
 
 		sent_here = 0
 
@@ -874,7 +912,9 @@ class RewardsTaskUtils:
 			# clear button, and results pages do not keep the input auto-focused.
 			search_box = self.wait_for_element(self.elements.get_bing_search_bar)
 			search_box.send_keys(Keys.CONTROL, "a", Keys.NULL)
-			self.keyboard.send_keys(f"{query} -noai{Keys.ENTER}")
+			self.keyboard.send_keys(f"{query} -noai")
+			time.sleep(random.uniform(0.6, 1.2))
+			self.keyboard.send_keys(Keys.ENTER)
 			sent_here = i + 1
 			sent = already_sent + sent_here
 			self._searches_sent = sent
@@ -977,10 +1017,17 @@ class RewardsTaskUtils:
 		self._search_points_before = None
 		self._search_points_after = None
 		self._bonus_points_claimed = 0
+		skipped_tasks = get_skipped_tasks()
 		summary = RunSummary(total_points_before=self.read_total_points())
 
 		for task_id, name, method in TASKS:
 			if only is not None and task_id not in only:
+				continue
+			task_key = name.lower().replace(" ", "_")
+			if task_id in skipped_tasks or task_key in skipped_tasks:
+				logger.info("[SKIP] %s: skipped via REWARDS_SKIP_TASKS", name)
+				summary.skip += 1
+				summary.outcomes.append((name, "SKIP", "skipped via REWARDS_SKIP_TASKS"))
 				continue
 			began = time.monotonic()
 			run_record.emit("task_start", task=task_id, name=name)

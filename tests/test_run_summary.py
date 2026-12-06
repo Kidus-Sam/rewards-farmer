@@ -153,6 +153,32 @@ class TestRunSummaryAndBalance(unittest.TestCase):
 		self.assertEqual(summary.total_points_delta, 60)
 		self.assertEqual(summary.points_earned, 60)
 
+	def test_complete_all_tasks_respects_rewards_skip_tasks_env(self):
+		driver = mock.MagicMock(current_url=rewards_tasks.REWARDS_HOME_URL)
+		with mock.patch.object(rewards_tasks.RewardsTaskUtils, "verify_signed_in_state"):
+			utils = rewards_tasks.RewardsTaskUtils(driver)
+
+		with (
+			mock.patch.dict(os.environ, {"REWARDS_SKIP_TASKS": "visual_search, bonus-points"}, clear=False),
+			mock.patch.object(utils, "read_total_points", return_value=None),
+			mock.patch.object(utils, "complete_bing_daily_set") as daily_mock,
+			mock.patch.object(utils, "complete_explore_on_bing_tasks"),
+			mock.patch.object(utils, "complete_visual_search") as visual_mock,
+			mock.patch.object(utils, "complete_misc_cards"),
+			mock.patch.object(utils, "complete_required_searches"),
+			mock.patch.object(utils, "claim_bonus_points") as bonus_mock,
+			mock.patch.object(utils, "restore_main_tab"),
+			mock.patch.object(utils, "return_to_rewards_home"),
+		):
+			summary = utils.complete_all_tasks()
+
+		daily_mock.assert_called_once()
+		visual_mock.assert_not_called()
+		bonus_mock.assert_not_called()
+		self.assertEqual(summary.ok, 4)
+		self.assertEqual(summary.skip, 2)
+		self.assertEqual(summary.fail, 0)
+
 	def test_points_earned_falls_back_to_searches_plus_bonus_when_balance_missing(self):
 		summary = rewards_tasks.RunSummary(
 			search_points_before=(0, 15),

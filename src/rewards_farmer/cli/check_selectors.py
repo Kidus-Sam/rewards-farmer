@@ -13,12 +13,15 @@ Paste the output into a bug report. Absent is a normal result for a task the
 variant does not ship. FAILED is what needs fixing.
 """
 
+import os
 import sys
 import time
 
+import dotenv
 from selenium.webdriver.common.by import By
 
 from rewards_farmer.browser import accounts, browser
+from rewards_farmer.constants import DOTENV_PATH
 from rewards_farmer.tasks import element_selectors
 from rewards_farmer import log_utils
 
@@ -112,9 +115,13 @@ def describe_environment(driver, report):
 def main():
 	log_utils.setup_logging()
 
-	driver = browser.start_driver(
-		accounts.get_default_account()
-	)
+	try:
+		account = accounts.configured()[0]
+	except ValueError as exc:
+		print(f"[FAIL] {exc}")
+		return 2
+
+	driver = browser.start_driver(account)
 
 	if driver is None:
 		return 2
@@ -140,6 +147,7 @@ def main():
 		report.check("get_earn_tab", elements.get_earn_tab)
 		report.check("get_dashboard_tab", elements.get_dashboard_tab)
 		report.check("get_points_breakdown_button", elements.get_points_breakdown_button)
+		report.check("get_total_points_balance", elements.get_total_points_balance, optional=True)
 
 		print("\n## daily set")
 		opener = report.check("get_open_daily_set_button", elements.get_open_daily_set_button)
@@ -232,5 +240,11 @@ def main():
 		driver.quit()
 
 
+def entrypoint() -> int:
+	if os.path.isfile(DOTENV_PATH):
+		dotenv.load_dotenv(DOTENV_PATH)
+	return main()
+
+
 if __name__ == "__main__":
-	sys.exit(main())
+	sys.exit(entrypoint())

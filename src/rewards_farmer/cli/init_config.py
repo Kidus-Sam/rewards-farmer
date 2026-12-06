@@ -156,15 +156,23 @@ def configure_multi_account(f: TextIO):
 	f.write(f"REWARDS_ACCOUNTS={','.join(accounts)}\n")
 
 def configure_variables(f: TextIO):
-	search_backend = one_of_with_default("Which search backend would you like to use?", ["trends", "llm"], "trends")
+	search_backend = one_of_with_default(
+		"Which search backend would you like to use? ('hybrid' uses LLM for Explore quests and trends for daily searches)",
+		["trends", "hybrid", "llm"],
+		"trends",
+	)
 
 	if search_backend == "trends":
 		f.write("QUERY_SOURCE=trends\n")
 
 	else:
-		f.write("QUERY_SOURCE=llm\n")
+		f.write(f"QUERY_SOURCE={search_backend}\n")
 
-		llm_setup_type = one_of_with_default("Which LLM setup would you like to use? (Select 'local' for custom endpoints)", ["openrouter", "local"], "openrouter")
+		llm_setup_type = one_of_with_default(
+			"Which LLM setup would you like to use? (Select 'local' for custom endpoints)",
+			["openrouter", "gemini", "local"],
+			"openrouter",
+		)
 
 		if llm_setup_type == "openrouter":
 			f.write("LLM_PROVIDER=openrouter\n")
@@ -173,6 +181,13 @@ def configure_variables(f: TextIO):
 
 			f.write(f"OPENROUTER_API_KEY={llm_api_key}\n")
 			f.write(f"OPENROUTER_MODEL={llm_model}\n")
+		elif llm_setup_type == "gemini":
+			f.write("LLM_PROVIDER=gemini\n")
+			gemini_api_key = input("Enter your Google AI Studio (Gemini) API key: ").strip()
+			gemini_model = input("Enter the Gemini model name (default: gemini-2.5-flash): ").strip() or "gemini-2.5-flash"
+
+			f.write(f"GEMINI_API_KEY={gemini_api_key}\n")
+			f.write(f"GEMINI_MODEL={gemini_model}\n")
 		else:
 			f.write("LLM_PROVIDER=local\n")
 			local_llm_base_url = input("Enter the custom endpoint base URL (default: http://localhost:11434/v1): ").strip() or "http://localhost:11434/v1"

@@ -152,6 +152,33 @@ class TestConfigureVariables(QuietOutputTestCase):
 		self.assertIn("LOCAL_LLM_API_KEY=\n", output.getvalue())
 		self.assertIn("REWARDS_FARMER_LOG_LEVEL=INFO\n", output.getvalue())
 
+	def test_gemini_ai_studio_configuration(self):
+		output = io.StringIO()
+		answers = ["llm", "gemini", "my-gemini-key", "", "30", "no", "no", "no"]
+		with mock.patch("builtins.input", side_effect=answers):
+			with mock.patch.object(init_config, "configure_multi_account"):
+				with mock.patch.object(init_config.sys, "platform", "linux"):
+					init_config.configure_variables(output)
+
+		self.assertIn("QUERY_SOURCE=llm\n", output.getvalue())
+		self.assertIn("LLM_PROVIDER=gemini\n", output.getvalue())
+		self.assertIn("GEMINI_API_KEY=my-gemini-key\n", output.getvalue())
+		self.assertIn("GEMINI_MODEL=gemini-2.5-flash\n", output.getvalue())
+		self.assertIn("LLM_REQUEST_TIMEOUT_SECONDS=30\n", output.getvalue())
+
+	def test_hybrid_with_gemini_configuration(self):
+		output = io.StringIO()
+		answers = ["hybrid", "gemini", "my-gemini-key", "gemini-2.5-flash-lite", "45", "yes", "no", "no"]
+		with mock.patch("builtins.input", side_effect=answers):
+			with mock.patch.object(init_config, "configure_multi_account"):
+				with mock.patch.object(init_config.sys, "platform", "linux"):
+					init_config.configure_variables(output)
+
+		self.assertIn("QUERY_SOURCE=hybrid\n", output.getvalue())
+		self.assertIn("LLM_PROVIDER=gemini\n", output.getvalue())
+		self.assertIn("GEMINI_API_KEY=my-gemini-key\n", output.getvalue())
+		self.assertIn("GEMINI_MODEL=gemini-2.5-flash-lite\n", output.getvalue())
+
 
 class TestMain(QuietOutputTestCase):
 	def test_main_opens_configures_and_writes_the_env_file(self):

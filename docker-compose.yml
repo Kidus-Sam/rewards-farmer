@@ -29,6 +29,21 @@ services:
       #   QUERY_SOURCE=llm OLLAMA_HOST=host.docker.internal:11434 docker compose run --rm rewards-farmer
       QUERY_SOURCE: ${QUERY_SOURCE:-trends}
       REWARDS_HEADLESS: "1"
+      # Comma separated, one profile directory each. Leave unset for a single
+      # profile in data-dir, which is the existing behaviour.
+      REWARDS_ACCOUNTS: ${REWARDS_ACCOUNTS:-}
+      REWARDS_SKIP_TASKS: ${REWARDS_SKIP_TASKS:-}
+      POINTS_PER_SEARCH: ${POINTS_PER_SEARCH:-5}
+      SEARCH_COOLDOWN_MIN_SECONDS: ${SEARCH_COOLDOWN_MIN_SECONDS:-8.0}
+      SEARCH_COOLDOWN_MAX_SECONDS: ${SEARCH_COOLDOWN_MAX_SECONDS:-12.0}
+      LLM_PROVIDER: ${LLM_PROVIDER:-local}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/free}
+      LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
+      OLLAMA_HOST: ${OLLAMA_HOST:-}
     volumes:
       # Keeps the sign-in across container rebuilds.
       - ./data-dir:/app/data-dir

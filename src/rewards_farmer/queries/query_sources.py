@@ -46,6 +46,10 @@ USER_AGENT = (
 
 REQUEST_TIMEOUT = 15
 
+RECENT_QUERIES_PATH = os.path.join(REPO_ROOT, ".recent_queries.json")
+RECENT_HISTORY_LIMIT = 500
+MAX_PER_TOPIC_STEM = 2
+
 # Words that make a query read as an instruction rather than a search. The
 # task descriptions are phrased at the user, "Search on Bing to compare
 # checking accounts", and typing that verbatim searches for the sentence.
@@ -61,30 +65,31 @@ INSTRUCTION_WORDS = {
 	"things", "places", "ways", "way", "any", "word",
 }
 
-# Common Microsoft Rewards "Explore on Bing" intent categories mapped to concrete
-# queries that reliably trigger Bing's quest classifier.
+# Common Microsoft Rewards "Explore on Bing" intent categories mapped to concrete,
+# entity-specific queries (specific city, game, movie, destination, brand) that
+# reliably trigger Bing's quest classifier.
 QUEST_KEYWORD_PATTERNS: tuple[tuple[tuple[str, ...], str], ...] = (
 	(("lyrics",), "bohemian rhapsody lyrics"),
-	(("weather", "forecast"), "weather forecast today"),
-	(("flight", "flights", "airfare", "airline"), "cheap flights"),
-	(("hotel", "hotels", "lodging"), "hotels near me"),
-	(("restaurant", "restaurants", "places to eat", "dining"), "restaurants near me"),
-	(("recipe", "recipes", "cook", "cooking"), "easy pasta recipe"),
-	(("movie", "movies", "showtime", "showtimes", "cinema"), "movies playing near me"),
+	(("weather", "forecast"), "seattle weather forecast"),
+	(("flight", "flights", "airfare", "airline"), "flights to tokyo"),
+	(("hotel", "hotels", "lodging"), "hotels in chicago"),
+	(("restaurant", "restaurants", "places to eat", "dining"), "italian restaurants in austin"),
+	(("recipe", "recipes", "cook", "cooking"), "chicken alfredo pasta recipe"),
+	(("movie", "movies", "showtime", "showtimes", "cinema"), "inception movie cast"),
 	(("translate", "translation"), "translate hello to spanish"),
-	(("currency", "exchange rate"), "usd to eur exchange rate"),
+	(("currency", "exchange rate"), "100 usd to eur exchange rate"),
 	(("stock", "stocks", "share price"), "msft stock price"),
-	(("news", "headline", "headlines"), "world news today"),
-	(("sport", "sports", "score", "scores"), "nba scores today"),
-	(("shopping", "deals", "compare prices", "price"), "laptop deals"),
-	(("direction", "directions", "route", "map"), "directions to nearest airport"),
-	(("job", "jobs", "career"), "software engineer jobs"),
+	(("news", "headline", "headlines"), "nasa space news"),
+	(("sport", "sports", "score", "scores"), "lakers game score"),
+	(("shopping", "deals", "compare prices", "price"), "sony wh1000xm5 headphones price"),
+	(("direction", "directions", "route", "map"), "directions from boston to new york"),
+	(("job", "jobs", "career"), "software engineer jobs in seattle"),
 	(("define", "definition", "meaning"), "define serendipity"),
-	(("calculator", "calculate"), "mortgage calculator"),
-	(("health", "workout", "symptoms"), "healthy breakfast ideas"),
-	(("travel", "vacation", "destination"), "best vacation destinations"),
-	(("flower", "flowers", "florist"), "flower delivery near me"),
-	(("videogame", "videogames", "video game", "video games", "gaming"), "minecraft video game"),
+	(("calculator", "calculate"), "mortgage calculator 400000"),
+	(("health", "workout", "symptoms"), "mediterranean diet breakfast ideas"),
+	(("travel", "vacation", "destination", "trip"), "things to do in barcelona"),
+	(("flower", "flowers", "florist"), "1800 flowers delivery"),
+	(("videogame", "videogames", "video game", "video games", "gaming"), "elden ring gameplay"),
 )
 
 
@@ -245,41 +250,106 @@ def query_from_task_description(description: str) -> str | None:
 	return seed
 
 
-def related_queries(count: int, seed: str | None = None) -> list[str]:
-	"""`count` distinct queries, branching out the way the LLM prompt asks for.
+def _load_recent_queries(path: str | None = None) -> list[str]:
+	"""Load recently searched queries from disk so rounds and re-runs don't repeat them."""
+	target = RECENT_QUERIES_PATH if path is None else path
+	if not target or not os.path.isfile(target):
+		return []
+	try:
+		with open(target, encoding="utf-8") as handle:
+			data = json.load(handle)
+		if isinstance(data, list):
+			return [q for q in data if isinstance(q, str) and q.strip()]
+	except (OSError, json.JSONDecodeError):
+		pass
+	return []
 
-	Trending queries first, since they need no expansion at all, then Bing's
-	suggestions for each to reach the requested number.
+
+def _save_recent_queries(queries_list: list[str], path: str | None = None) -> None:
+	"""Persist a rolling window of recent queries (best-effort; never fails a run)."""
+	target = RECENT_QUERIES_PATH if path is None else path
+	if not target:
+		return
+	trimmed = queries_list[-RECENT_HISTORY_LIMIT:]
+	try:
+		with open(target, "w", encoding="utf-8") as handle:
+			json.dump(trimmed, handle, indent=2)
+	except OSError:
+		pass
+
+
+def _topic_stem(query: str) -> str:
+	"""Leading token used to cap repetitive expansions of the same topic in one batch."""
+	tokens = query.split()
+	return tokens[0] if tokens else ""
+
+
+def related_queries(count: int, seed: str | None = None, history_path: str | None = None) -> list[str]:
+	"""`count` diverse, non-repetitive queries across trends, Wikipedia, and autosuggest.
+
+	Shuffles candidates, caps consecutive expansions per topic stem, mixes in
+	random `nouns.txt` seeds expanded via Bing autosuggest, and persists a
+	rolling history so later rounds and runs do not loop on the same queries.
 	"""
+	recent = _load_recent_queries(history_path)
+	seen: set[str] = set(recent)
 	collected: list[str] = []
-	seen: set[str] = set()
+	stem_counts: dict[str, int] = {}
 
-	def take(candidates):
-		for candidate in candidates:
-			if candidate and candidate not in seen and len(candidate) > 2:
-				seen.add(candidate)
-				collected.append(candidate)
+	def take(candidates, limit: int | None = None) -> bool:
+		pool = list(candidates)
+		random.shuffle(pool)
+		added = 0
+		for raw in pool:
+			candidate = _clean(raw)
+			if not candidate or candidate in seen or len(candidate) <= 2:
+				continue
+			stem = _topic_stem(candidate)
+			if stem_counts.get(stem, 0) >= MAX_PER_TOPIC_STEM:
+				continue
+			seen.add(candidate)
+			stem_counts[stem] = stem_counts.get(stem, 0) + 1
+			collected.append(candidate)
+			added += 1
 
-				if len(collected) >= count:
-					return True
+			if len(collected) >= count:
+				return True
+			if limit is not None and added >= limit:
+				return False
 		return False
 
 	if seed:
-		take(suggestions(seed))
-
-	if len(collected) < count and take(trending_queries()):
-		return collected[:count]
+		take(suggestions(seed), limit=MAX_PER_TOPIC_STEM)
 
 	if len(collected) < count:
-		take(wikipedia_topics())
+		take(trending_queries())
 
-	# Expand what we have until the count is met. Iterating over a snapshot
-	# because take() appends to the same list.
-	for term in list(collected):
-		if len(collected) >= count:
-			break
+	if len(collected) < count:
+		# Sample recent Wikipedia days so daily runs don't hit the exact same list.
+		for days_ago in random.sample((1, 2, 3), 2):
+			if take(wikipedia_topics(days_ago=days_ago)):
+				break
 
-		take(suggestions(term))
+	# Mix random wordlist nouns with collected terms for Bing autosuggest expansion,
+	# capping each seed to MAX_PER_TOPIC_STEM suggestions to prevent single-topic loops.
+	if len(collected) < count:
+		expansion_seeds = list(collected)
+		expansion_seeds.extend(wordlist_queries(max(count, 15)))
+		random.shuffle(expansion_seeds)
 
-	# Nothing reachable: let the caller decide, rather than typing junk.
-	return collected[:count]
+		for term in expansion_seeds:
+			if len(collected) >= count:
+				break
+			take(suggestions(term), limit=MAX_PER_TOPIC_STEM)
+
+	# Final fallback if network feeds are exhausted and history filtered everything else.
+	if len(collected) < count:
+		take(wordlist_queries(count * 2))
+
+	result = collected[:count]
+	random.shuffle(result)
+
+	if result:
+		_save_recent_queries(recent + result, history_path)
+
+	return result

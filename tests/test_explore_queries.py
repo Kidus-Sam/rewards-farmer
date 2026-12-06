@@ -15,7 +15,7 @@ class TestExploreQuestKeywords(unittest.TestCase):
 	def test_known_quest_intent_patterns_return_concrete_queries(self):
 		self.assertEqual(
 			query_sources.query_from_task_description("Search on Bing to check the weather"),
-			"weather forecast today",
+			"seattle weather forecast",
 		)
 		self.assertEqual(
 			query_sources.query_from_task_description("Search on Bing for the lyrics of your favorite song"),
@@ -23,11 +23,19 @@ class TestExploreQuestKeywords(unittest.TestCase):
 		)
 		self.assertEqual(
 			query_sources.query_from_task_description("Search on Bing to find local restaurants +10 points"),
-			"restaurants near me",
+			"italian restaurants in austin",
 		)
 		self.assertEqual(
 			query_sources.query_from_task_description("Search on Bing to explore videogames"),
-			"minecraft video game",
+			"elden ring gameplay",
+		)
+		self.assertEqual(
+			query_sources.query_from_task_description("Search on Bing to plan your next trip"),
+			"things to do in barcelona",
+		)
+		self.assertEqual(
+			query_sources.query_from_task_description("Search on Bing for flight deals"),
+			"flights to tokyo",
 		)
 
 	def test_direct_keywords_strips_instruction_words_and_numbers(self):
@@ -135,3 +143,16 @@ class TestExploreQuestKeywords(unittest.TestCase):
 		with mock.patch.object(rewards_tasks.time, "sleep"):
 			utils._run_explore_card_search("card", "restaurants near me")
 		search_bar.submit.assert_not_called()
+
+	def test_points_per_search_defaults_to_5_and_respects_env(self):
+		with mock.patch.dict(os.environ, {}, clear=False):
+			os.environ.pop("POINTS_PER_SEARCH", None)
+			self.assertEqual(rewards_tasks.get_points_per_search(), 5)
+
+		with mock.patch.dict(os.environ, {"POINTS_PER_SEARCH": "3"}, clear=False):
+			self.assertEqual(rewards_tasks.get_points_per_search(), 3)
+
+		for bad in ("0", "-5", "abc"):
+			with mock.patch.dict(os.environ, {"POINTS_PER_SEARCH": bad}, clear=False):
+				with self.assertLogs(rewards_tasks.logger, level=logging.WARNING):
+					self.assertEqual(rewards_tasks.get_points_per_search(), 5)

@@ -8,8 +8,11 @@ Loaded from `.env` in the repository root (`constants.DOTENV_PATH`) when running
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `QUERY_SOURCE` | `llm` (Docker: `trends`) | `llm` or `trends`. `trends` uses Google Trends RSS, Wikipedia most-read, Bing autosuggest, and `nouns.txt` fallback with no API key or model. |
-| `LLM_PROVIDER` | `local` | `local` (or `ollama`) or `openrouter` (or `open-router`). |
+| `QUERY_SOURCE` | `llm` (Docker: `trends`) | `llm`, `trends`, or `hybrid`. `hybrid` uses the configured LLM only for Explore on Bing quests and keyless `trends` (with anti-repetition history) for daily required searches. |
+| `LLM_PROVIDER` | `local` | `local` (or `ollama`), `gemini` (or `google`/`google-ai`/`aistudio`), or `openrouter` (or `open-router`). |
+| `GEMINI_API_KEY` | unset | Required when `LLM_PROVIDER=gemini` (API key from Google AI Studio). |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID for Google AI Studio. |
+| `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gemini OpenAI-compatible API base URL. |
 | `OPENROUTER_API_KEY` | unset | Required when `LLM_PROVIDER=openrouter`. |
 | `OPENROUTER_MODEL` | `openrouter/free` | Model ID for OpenRouter. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter API base URL. |
@@ -18,6 +21,7 @@ Loaded from `.env` in the repository root (`constants.DOTENV_PATH`) when running
 | `LOCAL_LLM_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible local endpoint base URL. |
 | `LOCAL_LLM_MODEL` | `gemma3:4b` (in `llm_utils.py`) | Local model name. |
 | `LOCAL_LLM_API_KEY` | unset | Optional Bearer token for local endpoint. |
+| `UNLOAD_LOCAL_LLM_ON_EXIT` | `true` | Sends `keep_alive: 0` to Ollama after the run finishes to free RAM/GPU VRAM. |
 | `LLM_REQUEST_TIMEOUT_SECONDS` | `60` | HTTP timeout for LLM chat completions. |
 
 ### Browser & Accounts
@@ -32,6 +36,8 @@ Loaded from `.env` in the repository root (`constants.DOTENV_PATH`) when running
 | `REWARDS_DRIVER_LOG` | unset | Path to write verbose `msedgedriver` logs (`--verbose`). |
 | `SEARCH_COOLDOWN_MIN_SECONDS` | `8.0` | Minimum wait (seconds) between Bing searches in Explore on Bing and daily search batches. |
 | `SEARCH_COOLDOWN_MAX_SECONDS` | `12.0` | Maximum wait (seconds) between Bing searches in Explore on Bing and daily search batches. |
+| `POINTS_PER_SEARCH` | `5` | Points earned per Bing search (used to calculate search batch size without overshooting). |
+| `REWARDS_SKIP_TASKS` | unset | Optional comma-separated task names to skip immediately (e.g., `visual_search`). |
 
 ### Logging
 

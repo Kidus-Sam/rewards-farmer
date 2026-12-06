@@ -7,7 +7,7 @@ _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SRC_DIR not in sys.path:
 	sys.path.insert(0, _SRC_DIR)
 
-from rewards_farmer.cli.check_selectors import main  # noqa: E402
+from rewards_farmer.cli.check_selectors import entrypoint  # noqa: E402
 
 if __name__ == "__main__":
-	sys.exit(main())
+	sys.exit(entrypoint())

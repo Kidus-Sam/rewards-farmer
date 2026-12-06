@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 LLM = "llm"
 TRENDS = "trends"
+HYBRID = "hybrid"
 
 DEFAULT_SOURCE = LLM
 
@@ -36,7 +37,7 @@ def selected_source() -> str:
 	"""Read on each call so a test can change it without reimporting."""
 	choice = os.environ.get(ENV_VAR, DEFAULT_SOURCE).strip().lower()
 
-	return choice if choice in (LLM, TRENDS) else DEFAULT_SOURCE
+	return choice if choice in (LLM, TRENDS, HYBRID) else DEFAULT_SOURCE
 
 
 def search_query_for_task(task_description: str) -> str:
@@ -62,7 +63,7 @@ def search_query_for_task(task_description: str) -> str:
 
 def related_queries(count: int):
 	"""`count` queries for the daily search quota."""
-	if selected_source() == TRENDS:
+	if selected_source() in (TRENDS, HYBRID):
 		queries = query_sources.related_queries(count)
 
 		if queries:
@@ -76,3 +77,13 @@ def related_queries(count: int):
 	from rewards_farmer.queries import llm_utils
 
 	return llm_utils.get_related_search_queries(llm_utils.get_random_noun(), num_queries=count)
+
+
+def cleanup() -> bool:
+	"""Unload local LLM models when used, without importing llm_utils in trends-only mode."""
+	if selected_source() == TRENDS:
+		return False
+
+	from rewards_farmer.queries import llm_utils
+
+	return llm_utils.unload_local_model()

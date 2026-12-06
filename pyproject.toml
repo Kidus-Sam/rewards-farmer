@@ -41,7 +41,7 @@ all = [
 [project.scripts]
 rewards-farmer = "rewards_farmer.cli.main:entrypoint"
 rewards-config = "rewards_farmer.cli.init_config:entrypoint"
-rewards-check-selectors = "rewards_farmer.cli.check_selectors:main"
+rewards-check-selectors = "rewards_farmer.cli.check_selectors:entrypoint"
 rewards-signin = "rewards_farmer.cli.signin:main"
 rewards-visual-image = "rewards_farmer.cli.random_image_for_visual_search:entrypoint"
 
